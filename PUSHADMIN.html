@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAYA ALLURE | Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        /* Smooth Notification Slide Down and Fade Out Keyframes */
+        @keyframes slideDown {
+            0% { transform: translate(-50%, -100%); opacity: 0; }
+            100% { transform: translate(-50%, 0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .animate-toast-in {
+            animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-toast-out {
+            animation: fadeOut 0.3s ease forwards;
+        }
+    </style>
+</head>
+<body class="bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 min-h-screen transition-colors duration-300 flex flex-col md:flex-row">
+
+    <div id="toastNotification" class="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-xl z-[100] px-4 pt-4 hidden">
+        <div id="toastBg" class="bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-xl flex justify-between items-center border border-emerald-500/30">
+            <div class="flex items-center gap-3">
+                <i id="toastIcon" class="fa-solid fa-circle-check text-lg"></i>
+                <p id="toastMessage" class="text-xs sm:text-sm font-semibold tracking-wide"></p>
+            </div>
+            <button id="closeToast" class="text-white/70 hover:text-white text-xl font-bold focus:outline-none">&times;</button>
+        </div>
+    </div>
+
+    <div id="confirmDeleteModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4 hidden transition-all duration-300">
+        <div class="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4 scale-95 transition-transform">
+            <div class="flex items-center gap-3 text-red-500">
+                <div class="bg-red-500/10 p-2.5 rounded-xl border border-red-500/20">
+                    <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                </div>
+                <h3 class="text-lg font-black tracking-tight">Confirm Product Purge</h3>
+            </div>
+            <p class="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                Are you absolutely sure you want to remove this product profile entry? This action completely wipes it from the live store database and cannot be undone.
+            </p>
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button id="cancelDeleteBtn" class="px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-950 transition outline-none">
+                    Nevermind
+                </button>
+                <button id="executeDeleteBtn" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black tracking-wide transition shadow-md outline-none">
+                    Yes, Purge Entry
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="md:hidden w-full bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 p-4 sticky top-0 z-50 flex justify-between items-center transition-colors duration-300">
+        <h1 class="text-xl font-black tracking-tighter text-neutral-900 dark:text-white uppercase whitespace-nowrap shrink-0">
+            MAYA <span class="text-orange-500">ALLURE</span>
+        </h1>
+        <div class="flex items-center gap-3">
+            <button id="mobileThemeToggleBtn" class="flex items-center justify-center p-2 rounded-xl bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-orange-500 transition focus:outline-none">
+                <i class="mobileThemeIcon fa-solid fa-moon text-sm"></i>
+            </button>
+            <button id="openMobileNav" class="text-neutral-800 dark:text-white text-xl p-2 focus:outline-none">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+        </div>
+    </div>
+
+    <div id="mobileNavDrawer" class="fixed inset-0 bg-black/60 hidden z-[60] backdrop-blur-sm md:hidden transition-all duration-300">
+        <div class="bg-white dark:bg-neutral-900 w-64 h-full p-5 flex flex-col justify-between border-r border-neutral-200 dark:border-neutral-800 shadow-2xl">
+            <div class="space-y-6">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-lg font-black tracking-tighter text-neutral-900 dark:text-white uppercase whitespace-nowrap">NAVIGATION</h2>
+                    <button id="closeMobileNav" class="text-neutral-400 dark:text-neutral-500 text-2xl focus:outline-none">&times;</button>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <button data-tab="provisionSection" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-bold text-sm transition">
+                        <i class="fa-solid fa-square-plus"></i> Provision Product
+                    </button>
+                    <button data-tab="inventorySection" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-bold text-sm transition">
+                        <i class="fa-solid fa-boxes-stacked"></i> Store Catalog
+                    </button>
+                    <button data-tab="cartsSection" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-left font-bold text-sm transition">
+                        <span class="flex items-center gap-3"><i class="fa-solid fa-cart-shopping"></i> Live Carts</span>
+                        <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-fast shadow-[0_0_8px_#10b981]"></span>
+                    </button>
+                    <button data-tab="ordersSection" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-bold text-sm transition">
+                        <i class="fa-solid fa-receipt"></i> Orders Ledger
+                    </button>
+                </div>
+            </div>
+            <div class="text-xs font-medium text-neutral-400 dark:text-neutral-500 border-t border-neutral-200 dark:border-neutral-800 pt-4">
+                <p><i class="fa-solid fa-circle-check text-emerald-500 mr-1"></i> Connected Node</p>
+            </div>
+        </div>
+    </div>
+
+    <nav class="hidden md:flex w-64 bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 p-4 sticky top-0 h-screen z-50 flex-col justify-between items-stretch transition-colors duration-300">
+        <div class="flex flex-col items-stretch justify-start gap-4">
+            <div class="flex items-center justify-between w-full gap-2 pb-2 border-b border-neutral-100 dark:border-neutral-800/40">
+                <h1 class="text-xl lg:text-2xl font-black tracking-tighter text-neutral-900 dark:text-white uppercase whitespace-nowrap shrink-0">
+                    ELITE <span class="text-orange-500">STORE</span>
+                </h1>
+                <button id="desktopThemeToggleBtn" class="flex items-center justify-center p-2 rounded-xl bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-orange-500 hover:text-orange-600 dark:hover:text-white shadow-inner transition focus:outline-none shrink-0">
+                    <i class="desktopThemeIcon fa-solid fa-moon text-sm"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col gap-2 mt-6">
+                <button data-tab="provisionSection" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-bold text-sm transition">
+                    <i class="fa-solid fa-square-plus"></i> Provision Product
+                </button>
+                <button data-tab="inventorySection" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-bold text-sm transition">
+                    <i class="fa-solid fa-boxes-stacked"></i> Store Catalog
+                </button>
+                <button data-tab="cartsSection" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-left font-bold text-sm transition">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-cart-shopping"></i> Live Carts</span>
+                    <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-fast shadow-[0_0_8px_#10b981]"></span>
+                </button>
+                <button data-tab="ordersSection" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left font-bold text-sm transition">
+                    <i class="fa-solid fa-receipt"></i> Orders Ledger
+                </button>
+            </div>
+        </div>
+
+        <div class="text-xs font-medium text-neutral-400 dark:text-neutral-500 border-t border-neutral-200 dark:border-neutral-800 pt-4">
+            <p><i class="fa-solid fa-circle-check text-emerald-500 mr-1"></i> Live Firebase Node</p>
+        </div>
+    </nav>
+
+    <main class="flex-grow p-4 md:p-8 space-y-8 overflow-x-hidden w-full">
+        
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white dark:bg-neutral-900 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm transition">
+                <p class="text-xs font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider mb-1">Gross Revenue</p>
+                <h3 id="statRevenue" class="text-xl md:text-2xl font-black text-emerald-500">₦0</h3>
+            </div>
+            <div class="bg-white dark:bg-neutral-900 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm transition">
+                <p class="text-xs font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider mb-1">Orders Count</p>
+                <h3 id="statOrders" class="text-xl md:text-2xl font-black text-neutral-800 dark:text-neutral-100">0</h3>
+            </div>
+            <div class="bg-white dark:bg-neutral-900 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm transition">
+                <p class="text-xs font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider mb-1">Active Bags</p>
+                <h3 id="statActiveCarts" class="text-xl md:text-2xl font-black text-orange-500 flex items-center gap-2">
+                    0 <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-fast shadow-[0_0_8px_#10b981]"></span>
+                </h3>
+            </div>
+            <div class="bg-white dark:bg-neutral-900 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm transition">
+                <p class="text-xs font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider mb-1">Depleted Items</p>
+                <h3 id="statOutOfStock" class="text-xl md:text-2xl font-black text-red-500">0</h3>
+            </div>
+        </div>
+
+        <div id="provisionSection" class="tab-content active max-w-2xl mx-auto bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-md space-y-4 transition">
+            <h2 class="text-lg font-black text-neutral-800 dark:text-neutral-100 tracking-tight flex items-center gap-2">
+                <i class="fa-solid fa-square-plus text-orange-500"></i> Provision Product
+            </h2>
+            <form id="newProductForm" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-neutral-500 dark:text-neutral-400 mb-1">PRODUCT IDENTIFIER / TITLE</label>
+                    <input type="text" id="prodName" placeholder="e.g., Premium Vintage Hoodie" class="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm outline-none focus:border-orange-500 text-neutral-800 dark:text-white transition uppercase" required />
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-neutral-500 dark:text-neutral-400 mb-1">PRICE (₦)</label>
+                        <input type="number" id="prodPrice" placeholder="25000" class="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm outline-none focus:border-orange-500 text-neutral-800 dark:text-white transition" required />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-neutral-500 dark:text-neutral-400 mb-1">STOCK BLOCK</label>
+                        <input type="number" id="prodStock" placeholder="15" class="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm outline-none focus:border-orange-500 text-neutral-800 dark:text-white transition" required />
+                    </div>
+                </div>
+                
+                <div class="space-y-3">
+                    <label class="block text-xs font-bold text-neutral-500 dark:text-neutral-400 mb-1">PRODUCT IMAGE</label>
+                    <div>
+                        <input type="url" id="prodImage" placeholder="Paste external image URL (https://...)" class="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm outline-none focus:border-orange-500 text-neutral-800 dark:text-white transition" />
+                    </div>
+
+                    <div class="flex items-center my-2">
+                        <hr class="flex-grow border-neutral-200 dark:border-neutral-800/60">
+                        <span class="px-3 text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest">OR</span>
+                        <hr class="flex-grow border-neutral-200 dark:border-neutral-800/60">
+                    </div>
+
+                    <div class="relative flex items-center justify-center w-full">
+                        <label for="prodImageFile" class="flex flex-col items-center justify-center w-full h-24 border border-dashed border-neutral-300 dark:border-neutral-800 rounded-xl cursor-pointer bg-neutral-50/50 dark:bg-neutral-950/50 hover:bg-neutral-100 dark:hover:bg-neutral-950 transition">
+                            <div class="flex flex-col items-center justify-center pt-3 pb-3 text-center px-4">
+                                <i class="fa-solid fa-cloud-arrow-up text-neutral-400 dark:text-neutral-500 text-xl mb-1" id="uploadIcon"></i>
+                                <p class="text-xs font-medium text-neutral-500 dark:text-neutral-400 truncate max-w-xs md:max-w-md" id="uploadFileName">Choose local image file</p>
+                            </div>
+                            <input type="file" id="prodImageFile" accept="image/*" class="hidden" />
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-black font-black py-3.5 rounded-xl transition text-sm tracking-wide shadow-md">
+                    Deploy Object to Store
+                </button>
+            </form>
+        </div>
+
+        <div id="inventorySection" class="tab-content max-w-4xl mx-auto bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-md transition space-y-6">
+            <div>
+                <h2 class="text-xl font-black text-neutral-900 dark:text-white tracking-tight">Storefront Logistics</h2>
+                <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">Manage item registries, adjust localized database items, and adjust inventory.</p>
+            </div>
+            
+            <div class="space-y-4">
+                <h3 class="text-xs font-black tracking-widest text-neutral-400 dark:text-neutral-500 uppercase flex items-center gap-2">
+                    <i class="fa-solid fa-boxes-stacked"></i> Active Stock Directory
+                </h3>
+                <div id="inventoryListContainer" class="space-y-3">
+                    <p class="text-neutral-400 text-sm p-4 text-center">Pinging secure database networks...</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="cartsSection" class="tab-content max-w-5xl mx-auto bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-md transition space-y-4">
+            <div class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-fast shadow-[0_0_8px_#10b981]"></span>
+                <h2 class="text-lg font-black text-neutral-800 dark:text-neutral-100 tracking-tight">Live Broadcast: Active Customer Carts</h2>
+            </div>
+            <div id="activeCartsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <p class="text-neutral-400 text-sm p-4 col-span-full">Awaiting digital customer connections...</p>
+            </div>
+        </div>
+
+        <div id="ordersSection" class="tab-content max-w-6xl mx-auto space-y-6">
+            <div>
+                <h2 class="text-xl font-black text-neutral-900 dark:text-white tracking-tight">Settled Invoicing Ledger</h2>
+            </div>
+            <div id="ordersContainer" class="space-y-4">
+                <p class="text-neutral-400 text-sm p-4">No closed order files recorded yet.</p>
+            </div>
+        </div>
+
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, doc, setDoc, addDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAjRU9aXpdd9DncXWCjlkteHesFfgXGiLo",
+            authDomain: "commerce-m.firebaseapp.com",
+            projectId: "commerce-m",
+            storageBucket: "commerce-m.firebasestorage.app",
+            messagingSenderId: "1045897758866",
+            appId: "1:1045897758866:web:32a4293ba67af4c3493e4b",
+            measurementId: "G-9VLC66S4KJ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        let toastTimeout = null;
+        let activeTargetProductIdToDelete = null; // Memory variable to hold target product details safely
+
+        // Dynamic Dashboard Toast System Engine
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toastNotification');
+            const bg = document.getElementById('toastBg');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMessage');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+
+            msg.innerText = message;
+            
+            if (isError) {
+                bg.className = "bg-red-600 text-white px-4 py-3 rounded-xl shadow-xl flex justify-between items-center border border-red-500/30";
+                icon.className = "fa-solid fa-circle-exclamation text-lg";
+            } else {
+                bg.className = "bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-xl flex justify-between items-center border border-emerald-500/30";
+                icon.className = "fa-solid fa-circle-check text-lg";
+            }
+
+            toast.classList.remove('hidden', 'animate-toast-out');
+            toast.classList.add('animate-toast-in');
+
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('animate-toast-in');
+                toast.classList.add('animate-toast-out');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3500);
+        }
+
+        document.getElementById('closeToast').onclick = () => {
+            const toast = document.getElementById('toastNotification');
+            toast.classList.remove('animate-toast-in');
+            toast.classList.add('animate-toast-out');
+            setTimeout(() => toast.classList.add('hidden'), 300);
+        };
+
+        // CUSTOM MODAL TRIGGERS LOGIC
+        const modalElement = document.getElementById('confirmDeleteModal');
+        
+        function openCustomDeleteModal(id) {
+            activeTargetProductIdToDelete = id;
+            modalElement.classList.remove('hidden');
+        }
+        
+        function closeCustomDeleteModal() {
+            activeTargetProductIdToDelete = null;
+            modalElement.classList.add('hidden');
+        }
+
+        document.getElementById('cancelDeleteBtn').onclick = closeCustomDeleteModal;
+
+        document.getElementById('executeDeleteBtn').onclick = async () => {
+            if (activeTargetProductIdToDelete) {
+                try {
+                    await deleteDoc(doc(db, "products", activeTargetProductIdToDelete));
+                    closeCustomDeleteModal();
+                    showToast("Product purged from store configuration", true);
+                } catch (err) {
+                    showToast("Error processing data deletion payload.", true);
+                }
+            }
+        };
+
+        // TAB CONTROLLER LOGIC
+        const tabs = document.querySelectorAll('.tab-content');
+        const navButtons = document.querySelectorAll('.nav-btn');
+
+        function switchTab(tabId) {
+            tabs.forEach(tab => {
+                if (tab.id === tabId) {
+                    tab.classList.add('active');
+                } else {
+                    tab.classList.remove('active');
+                }
+            });
+
+            navButtons.forEach(btn => {
+                if (btn.getAttribute('data-tab') === tabId) {
+                    btn.classList.add('bg-orange-500/10', 'text-orange-500', 'border', 'border-orange-500/20');
+                    btn.classList.remove('text-neutral-500', 'dark:text-neutral-400');
+                } else {
+                    btn.classList.remove('bg-orange-500/10', 'text-orange-500', 'border', 'border-orange-500/20');
+                    btn.classList.add('text-neutral-500', 'dark:text-neutral-400');
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        navButtons.forEach(button => {
+            button.onclick = (e) => {
+                const targetTab = e.currentTarget.getAttribute('data-tab');
+                switchTab(targetTab);
+                mobileNavDrawer.classList.add('hidden');
+            };
+        });
+
+        switchTab('provisionSection');
+
+        // Responsive Drawer Controllers
+        const mobileNavDrawer = document.getElementById('mobileNavDrawer');
+        document.getElementById('openMobileNav').onclick = () => mobileNavDrawer.classList.remove('hidden');
+        document.getElementById('closeMobileNav').onclick = () => mobileNavDrawer.classList.add('hidden');
+
+        // Syncing Design Themes Globally
+        const updateThemeUI = (theme) => {
+            const icons = document.querySelectorAll('.mobileThemeIcon, .desktopThemeIcon');
+            if (theme === 'light') {
+                document.documentElement.classList.add('light');
+                document.documentElement.classList.remove('dark');
+                icons.forEach(i => i.className = "fa-solid fa-sun text-sm");
+            } else {
+                document.documentElement.classList.add('dark');
+                document.documentElement.classList.remove('light');
+                icons.forEach(i => i.className = "fa-solid fa-moon text-sm");
+            }
+        };
+
+        const toggleTheme = () => {
+            const currentTheme = document.documentElement.classList.contains('light') ? 'dark' : 'light';
+            localStorage.setItem('theme', currentTheme);
+            updateThemeUI(currentTheme);
+        };
+
+        document.getElementById('mobileThemeToggleBtn').onclick = toggleTheme;
+        document.getElementById('desktopThemeToggleBtn').onclick = toggleTheme;
+        updateThemeUI(localStorage.getItem('theme') || 'dark');
+
+        // TRACK FILE UPLOAD PROCESSOR LOGIC
+        let uploadedImageBase64 = "";
+        const fileInput = document.getElementById('prodImageFile');
+        const uploadFileName = document.getElementById('uploadFileName');
+        const uploadIcon = document.getElementById('uploadIcon');
+
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                uploadFileName.innerText = file.name;
+                uploadFileName.classList.add('text-orange-500', 'font-bold');
+                uploadIcon.className = "fa-solid fa-circle-check text-orange-500 text-xl mb-1";
+
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    uploadedImageBase64 = reader.result; 
+                };
+                reader.readAsDataURL(file);
+            } else {
+                resetFileSelectionUI();
+            }
+        };
+
+        function resetFileSelectionUI() {
+            uploadedImageBase64 = "";
+            fileInput.value = "";
+            uploadFileName.innerText = "Choose local image file";
+            uploadFileName.classList.remove('text-orange-500', 'font-bold');
+            uploadIcon.className = "fa-solid fa-cloud-arrow-up text-neutral-400 dark:text-neutral-500 text-xl mb-1";
+        }
+
+        // PIPELINE 1: ADD NEW PRODUCTS TO DATABASE 
+        document.getElementById('newProductForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('prodName').value;
+            const price = Number(document.getElementById('prodPrice').value);
+            const stock = Number(document.getElementById('prodStock').value);
+            const urlInputValue = document.getElementById('prodImage').value.trim();
+
+            let imageUrl = uploadedImageBase64 || urlInputValue;
+            if (!imageUrl) {
+                imageUrl = "https://placehold.co/400x400?text=No+Image";
+            }
+
+            try {
+                await addDoc(collection(db, "products"), { name, price, stock, imageUrl, date: new Date() });
+                document.getElementById('newProductForm').reset();
+                resetFileSelectionUI(); 
+                showToast("Product deployed to store catalog successfully");
+                switchTab('inventorySection');
+            } catch (err) {
+                showToast("Error inserting product profile log.", true);
+            }
+        };
+
+        // PIPELINE 2: REAL-TIME OVERWATCH WITH CUSTOM DIALOG INTERCEPT
+        onSnapshot(collection(db, "products"), (snap) => {
+            const container = document.getElementById('inventoryListContainer');
+            let outOfStockCount = 0;
+            container.innerHTML = "";
+
+            if (snap.empty) {
+                container.innerHTML = `<p class="text-neutral-400 text-center text-xs p-4">No entries running inside active catalog profiles.</p>`;
+                return;
+            }
+
+            snap.forEach((productDoc) => {
+                const id = productDoc.id;
+                const p = productDoc.data();
+                const isOutOfStock = p.stock <= 0;
+                if (isOutOfStock) outOfStockCount++;
+
+                const rowBlock = document.createElement('div');
+                rowBlock.className = "bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-3 flex justify-between items-center transition shadow-sm hover:border-neutral-300 dark:hover:border-neutral-700";
+                
+                rowBlock.innerHTML = `
+                    <div class="flex items-center gap-3 overflow-hidden w-full sm:w-auto">
+                        <img src="${p.imageUrl}" class="w-12 h-12 object-cover rounded-xl bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 shrink-0" onerror="this.src='https://placehold.co/100x100?text=Item'">
+                        <div class="truncate flex-grow">
+                            <h4 class="font-bold text-neutral-800 dark:text-neutral-200 text-sm truncate">${p.name}</h4>
+                            <div class="flex items-center gap-1.5 text-xs text-neutral-400 dark:text-neutral-500 mt-0.5">
+                                <span>Stock:</span>
+                                ${isOutOfStock ? '<span class="text-red-500 font-extrabold uppercase text-[10px]">SOLD OUT</span>' : `<span class="font-bold text-neutral-600 dark:text-neutral-300">${p.stock} units</span>`}
+                                <span class="text-neutral-300 dark:text-neutral-700">|</span>
+                                <span class="font-bold text-neutral-700 dark:text-neutral-300">₦${p.price.toLocaleString()}</span>
+                            </div>
+                            
+                            <div class="flex sm:hidden items-center gap-2 mt-2">
+                                <div class="flex items-center gap-1">
+                                    <span class="text-[10px] font-bold text-neutral-400">₦</span>
+                                    <input type="number" data-id="${id}" value="${p.price}" placeholder="Price" class="update-price-input w-20 p-1 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-orange-500 rounded-lg outline-none" />
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <span class="text-[10px] font-bold text-neutral-400">Qty:</span>
+                                    <input type="number" data-id="${id}" value="${p.stock}" placeholder="Qty" class="update-stock-input w-12 p-1 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs font-bold rounded-lg outline-none" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-4 shrink-0 pl-2 self-start sm:self-center">
+                        <div class="hidden sm:flex items-center gap-2">
+                            <input type="number" data-id="${id}" value="${p.price}" placeholder="Price" class="update-price-input w-20 p-1.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs font-bold text-orange-500 rounded-lg outline-none" />
+                            <input type="number" data-id="${id}" value="${p.stock}" placeholder="Qty" class="update-stock-input w-14 p-1.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs font-bold rounded-lg outline-none" />
+                        </div>
+                        <button data-id="${id}" class="delete-product-btn text-xs font-bold text-red-500 hover:text-red-600 uppercase tracking-wider focus:outline-none transition mt-1 sm:mt-0">
+                            REMOVE
+                        </button>
+                    </div>
+                `;
+                container.appendChild(rowBlock);
+            });
+
+            document.getElementById('statOutOfStock').innerText = outOfStockCount;
+
+            document.querySelectorAll('.update-price-input').forEach(input => {
+                input.onchange = async (e) => {
+                    await updateDoc(doc(db, "products", e.target.getAttribute('data-id')), { price: Number(e.target.value) });
+                    showToast("Product pricing updated successfully");
+                };
+            });
+            document.querySelectorAll('.update-stock-input').forEach(input => {
+                input.onchange = async (e) => {
+                    await updateDoc(doc(db, "products", e.target.getAttribute('data-id')), { stock: Number(e.target.value) });
+                    showToast("Stock block updated successfully");
+                };
+            });
+            
+            // Redirect button bindings to open our new custom modal rather than triggering native prompt nodes
+            document.querySelectorAll('.delete-product-btn').forEach(btn => {
+                btn.onclick = (e) => {
+                    const targetId = e.currentTarget.getAttribute('data-id');
+                    openCustomDeleteModal(targetId);
+                };
+            });
+        });
+
+        // PIPELINE 3: REAL-TIME CUSTOMER LIVE BAG WATCHER
+        onSnapshot(collection(db, "active_carts"), (snap) => {
+            const container = document.getElementById('activeCartsContainer');
+            let activeCartsCounter = 0;
+            container.innerHTML = "";
+
+            snap.forEach((cartDoc) => {
+                const c = cartDoc.data();
+                if (!c.items || c.items.length === 0) return;
+                activeCartsCounter++;
+
+                const card = document.createElement('div');
+                card.className = "bg-neutral-100 dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3 relative shadow-inner";
+                
+                let itemRows = c.items.map(i => `
+                    <div class="flex justify-between text-xs border-b border-neutral-200 dark:border-neutral-800/40 pb-1.5 last:border-0">
+                        <span class="text-neutral-500 dark:text-neutral-400 font-medium truncate max-w-[140px]">${i.name}</span>
+                        <span class="font-bold text-neutral-800 dark:text-neutral-200">x${i.quantity}</span>
+                    </div>
+                `).join('');
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-[11px] font-bold text-orange-500 font-mono">ID: ${cartDoc.id}</p>
+                            <p class="text-[10px] text-neutral-400">Last activity update recorded.</p>
+                        </div>
+                        <span class="text-xs bg-emerald-500/10 text-emerald-500 font-black px-2 py-0.5 rounded-md border border-emerald-500/20">₦${c.total.toLocaleString()}</span>
+                    </div>
+                    <div class="space-y-1.5 bg-white dark:bg-neutral-900 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800">${itemRows}</div>
+                `;
+                container.appendChild(card);
+            });
+
+            document.getElementById('statActiveCarts').innerHTML = `${activeCartsCounter} <span class="h-2 w-2 rounded-full bg-emerald-500 ${activeCartsCounter > 0 ? 'animate-pulse-fast' : ''} shadow-[0_0_8px_#10b981]"></span>`;
+            if (activeCartsCounter === 0) {
+                container.innerHTML = `<p class="text-neutral-400 text-xs p-4 col-span-full">No active customer pipelines accessing cart vectors right now.</p>`;
+            }
+        });
+
+        // PIPELINE 4: AUDITED CHECKOUT ORDERS LOG
+        onSnapshot(collection(db, "orders"), (snap) => {
+            const container = document.getElementById('ordersContainer');
+            let grossRevenue = 0;
+            let ordersCount = 0;
+            container.innerHTML = "";
+
+            snap.forEach((orderDoc) => {
+                const o = orderDoc.data();
+                const orderAmount = o.grandTotal || o.amount || 0;
+                grossRevenue += orderAmount;
+                ordersCount++;
+
+                const itemsArray = o.cartItems || o.items || [];
+                let itemsListString = itemsArray.map(i => `${i.name.toUpperCase()} (X${i.quantity})`).join(', ');
+
+                const card = document.createElement('div');
+                card.className = "bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 space-y-6 shadow-sm";
+                
+                const customerName = o.customerName || o.customerDetails?.name || "N/A";
+                const customerEmail = o.customerEmail || o.customerDetails?.email || "N/A";
+                const customerPhone = o.customerPhone || o.customerDetails?.phone || "N/A";
+                const shippingCity = o.shippingCity || o.customerDetails?.city || "N/A";
+                const shippingState = o.shippingState || o.customerDetails?.state || "N/A";
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-[11px] font-black tracking-wide text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2.5 py-1 rounded-md border border-emerald-200/50 dark:border-emerald-800/30 uppercase">PAID</span>
+                        <span class="text-emerald-500 bg-emerald-100 dark:bg-emerald-950 p-1 rounded-full flex items-center justify-center text-xs h-5 w-5">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </div>
+
+                    <div class="space-y-1">
+                        <h3 class="text-base font-black tracking-tight text-neutral-900 dark:text-white uppercase">${itemsListString}</h3>
+                        <p class="text-xl font-black text-neutral-900 dark:text-white tracking-tight">₦${orderAmount.toLocaleString()}</p>
+                    </div>
+
+                    <div class="pt-4 border-t border-neutral-100 dark:border-neutral-800/50 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs font-bold text-neutral-600 dark:text-neutral-400">
+                        <div class="flex flex-wrap items-center gap-x-8 gap-y-2">
+                            <span class="flex items-center gap-2"><i class="fa-regular fa-user text-neutral-400"></i> ${customerName}</span>
+                            <span class="flex items-center gap-2 font-medium text-neutral-500"><i class="fa-regular fa-envelope text-neutral-400"></i> ${customerEmail}</span>
+                            <span class="flex items-center gap-2 font-medium text-neutral-500"><i class="fa-solid fa-phone text-neutral-400"></i> ${customerPhone}</span>
+                            <span class="flex items-center gap-2 uppercase tracking-wide"><i class="fa-solid fa-location-dot text-neutral-400"></i> ${shippingCity}, ${shippingState} STATE</span>
+                        </div>
+                        <div class="text-[10px] font-mono text-neutral-400 shrink-0 uppercase tracking-wider">
+                            TX_REF: ${o.paystackRef || o.ref || orderDoc.id}
+                        </div>
+                    </div>
+                `;
+                container.prepend(card);
+            });
+
+            document.getElementById('statRevenue').innerText = "₦" + grossRevenue.toLocaleString();
+            document.getElementById('statOrders').innerText = ordersCount;
+
+            if (ordersCount === 0) {
+                container.innerHTML = `<p class="text-neutral-400 text-xs p-4">No completed transaction entries settled via Paystack nodes.</p>`;
+            }
+        });
+    </script>
+</body>
+</html>
